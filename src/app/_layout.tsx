@@ -1,16 +1,61 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import React from 'react';
-import { useColorScheme } from 'react-native';
+import {
+  DarkTheme,
+  DefaultTheme,
+  ThemeProvider,
+} from '@react-navigation/native';
+import { Stack } from 'expo-router';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useEffect } from 'react';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { BrandedSystemBars } from '@/components/ui/branded-system-bars';
+import { Colors } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { setupNotifications } from '@/lib/notifications';
+import { AuthProvider } from '@/store/auth-store';
+import { HomeProvider } from '@/store/home-store';
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export default function RootLayout() {
+  const scheme = useColorScheme();
+  const isDark = scheme === 'dark';
+  const palette = Colors[isDark ? 'dark' : 'light'];
+
+  useEffect(() => {
+    setupNotifications();
+  }, []);
+
+  const navTheme = {
+    ...(isDark ? DarkTheme : DefaultTheme),
+    colors: {
+      ...(isDark ? DarkTheme : DefaultTheme).colors,
+      background: palette.background,
+      card: palette.card,
+      primary: palette.primary,
+      text: palette.text,
+      border: palette.border,
+    },
+  };
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <AuthProvider>
+          <HomeProvider>
+          <ThemeProvider value={navTheme}>
+            <BrandedSystemBars />
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.background } }}>
+              <Stack.Screen name="index" />
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="device/[id]" options={{ presentation: 'card' }} />
+              <Stack.Screen name="zone/[id]" options={{ presentation: 'card' }} />
+              <Stack.Screen name="alerts" options={{ presentation: 'card' }} />
+              <Stack.Screen name="voice" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="add-device" options={{ presentation: 'modal' }} />
+            </Stack>
+          </ThemeProvider>
+          </HomeProvider>
+        </AuthProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
