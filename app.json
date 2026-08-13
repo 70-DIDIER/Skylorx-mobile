@@ -4,7 +4,7 @@
     "slug": "skylorx",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/splash.png",
     "scheme": "skylorx",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -12,8 +12,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#1B7A43",
-        "foregroundImage": "./assets/images/android-icon-foreground.png"
+        "backgroundColor": "#03624C",
+        "foregroundImage": "./assets/images/splash.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.koffididier.skylorx"
@@ -27,12 +27,12 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#1B7A43",
-          "image": "./assets/images/splash-icon.png",
+          "backgroundColor": "#03624C",
+          "image": "./assets/images/splash.png",
           "imageWidth": 200,
           "dark": {
-            "backgroundColor": "#14532D",
-            "image": "./assets/images/splash-icon.png",
+            "backgroundColor": "#024737",
+            "image": "./assets/images/splash.png",
             "imageWidth": 200
           }
         }
@@ -41,10 +41,18 @@
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",
-          "color": "#1B7A43"
+          "color": "#03624C"
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Autorise skylorx à utiliser le micro pour la commande vocale.",
+          "speechRecognitionPermission": "Autorise skylorx à reconnaître la parole pour piloter la maison à la voix.",
+          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
@@ -55,7 +63,7 @@
       "eas": {
         "projectId": "a3008465-53e5-43c1-88bd-f4ed3f3a3ffa"
       },
-      "apiUrl": "http://192.168.1.10:3000",
+      "apiUrl": "https://smarth-rlir.onrender.com",
       "wsUrl": ""
     }
   }

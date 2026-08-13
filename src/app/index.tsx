@@ -68,6 +68,7 @@ export default function LoginScreen() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
+          style={{ flex: 1 }}
           contentContainerStyle={{
             flexGrow: 1,
             paddingHorizontal: Spacing.five,
@@ -86,7 +87,7 @@ export default function LoginScreen() {
             </ThemedText>
           </View>
 
-          <View style={{ flex: 1, justifyContent: 'center', gap: Spacing.four, paddingVertical: Spacing.seven }}>
+          <View style={{ flexGrow: 1, justifyContent: 'center', gap: Spacing.four, paddingVertical: Spacing.seven }}>
             <View style={{ gap: Spacing.two }}>
               <ThemedText type="h1">Bon retour 👋</ThemedText>
               <ThemedText style={{ color: theme.textSecondary }}>
@@ -159,7 +160,7 @@ export default function LoginScreen() {
                 flexDirection: 'row',
                 gap: Spacing.two,
                 opacity: pressed || submitting ? 0.9 : 1,
-                boxShadow: '0 10px 24px rgba(27, 122, 67, 0.35)',
+                boxShadow: '0 10px 24px rgba(3, 98, 76, 0.35)',
               })}>
               {submitting ? (
                 <ActivityIndicator color="#fff" />

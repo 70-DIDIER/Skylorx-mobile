@@ -1,6 +1,7 @@
 /**
  * SKYLORX — Maison intelligente
- * Charte graphique basée sur le logo (vert maison connectée).
+ * Charte graphique alignée sur l'app web (SmartHouse) :
+ * marque vert-teal #03624C, dark quasi-noir & light vert très clair.
  * Palette claire & sombre partageant les mêmes clés.
  */
 
@@ -9,51 +10,51 @@ import '@/global.css';
 import { Platform } from 'react-native';
 
 export const Brand = {
-  green: '#1B7A43',
-  greenDark: '#14532D',
-  greenBright: '#22A559',
-  greenSoftLight: '#E3F2E9',
-  greenSoftDark: '#16301F',
+  green: '#03624C', // --brand (marque principale)
+  greenDark: '#024737', // teinte foncée (blue-700 remappé)
+  greenBright: '#04A077', // --brand-2 (accent lumineux)
+  greenSoftLight: 'rgba(3, 98, 76, 0.07)', // --brand-bg (light)
+  greenSoftDark: 'rgba(3, 98, 76, 0.14)', // --brand-bg (dark)
 } as const;
 
 export const Colors = {
   light: {
-    text: '#0F1A14',
-    textSecondary: '#5B6B61',
+    text: '#0A1A13', // --text
+    textSecondary: 'rgba(10, 26, 19, 0.58)', // --text-2
     textInverse: '#FFFFFF',
-    background: '#F3F7F4',
-    card: '#FFFFFF',
-    backgroundElement: '#FFFFFF',
-    backgroundSelected: '#E3EFE8',
-    border: '#E6ECE8',
-    primary: '#1B7A43',
-    primaryDark: '#14532D',
-    primarySoft: '#E3F2E9',
-    accent: '#2E8B57',
-    success: '#1B9E4B',
-    warning: '#E0A106',
-    danger: '#DC2626',
-    info: '#2563EB',
-    overlay: 'rgba(15, 26, 20, 0.45)',
+    background: '#F0F7F5', // --bg-page
+    card: '#FFFFFF', // --bg-card
+    backgroundElement: '#EAF3F0', // --bg-raised
+    backgroundSelected: 'rgba(3, 98, 76, 0.10)',
+    border: 'rgba(3, 98, 76, 0.10)', // --border
+    primary: '#03624C', // --brand
+    primaryDark: '#024737',
+    primarySoft: 'rgba(3, 98, 76, 0.07)', // --brand-bg
+    accent: '#036652', // --brand-2 (light)
+    success: '#036652',
+    warning: '#F59E0B',
+    danger: '#EF4444',
+    info: '#3B82F6',
+    overlay: 'rgba(10, 26, 19, 0.35)',
   },
   dark: {
-    text: '#ECF3EE',
-    textSecondary: '#9DB0A4',
-    textInverse: '#0C140F',
-    background: '#0C140F',
-    card: '#15211A',
-    backgroundElement: '#15211A',
-    backgroundSelected: '#1E2E24',
-    border: '#223029',
-    primary: '#2FA85F',
-    primaryDark: '#1B7A43',
-    primarySoft: '#16301F',
-    accent: '#3FB873',
-    success: '#33B86A',
-    warning: '#F0B72A',
-    danger: '#F05252',
-    info: '#5B8DEF',
-    overlay: 'rgba(0, 0, 0, 0.55)',
+    text: '#F2F2F2', // --text
+    textSecondary: 'rgba(242, 242, 242, 0.60)', // --text-2
+    textInverse: '#FFFFFF',
+    background: '#0C0C0C', // --bg-page
+    card: '#141414', // --bg-card
+    backgroundElement: '#1E1E1E', // --bg-raised
+    backgroundSelected: 'rgba(3, 98, 76, 0.20)',
+    border: 'rgba(255, 255, 255, 0.08)', // --border
+    primary: '#03624C', // --brand
+    primaryDark: '#024737',
+    primarySoft: 'rgba(3, 98, 76, 0.14)', // --brand-bg
+    accent: '#04A077', // --brand-2
+    success: '#04A077',
+    warning: '#F59E0B',
+    danger: '#EF4444',
+    info: '#3B82F6',
+    overlay: 'rgba(0, 0, 0, 0.60)',
   },
 } as const;
 

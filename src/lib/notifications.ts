@@ -1,4 +1,4 @@
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import type * as ExpoNotifications from 'expo-notifications';
 
@@ -10,8 +10,12 @@ import type { Alert } from '@/data/fake-data';
  * erreur dès qu'on touche au module natif. On évite donc complètement de le
  * charger dans cet environnement (require paresseux), afin de ne jamais crasher.
  * Les vraies notifications fonctionnent sur iOS et sur un development build.
+ * 
+ * Detection: appOwnership === 'expo' means running in Expo Go
+ * appOwnership === 'standalone' means production build
+ * appOwnership === 'guest' means development build
  */
-const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+const isExpoGo = Constants.appOwnership === 'expo';
 const nativeNotifsUnavailable = isExpoGo && Platform.OS === 'android';
 
 export type NotifyResult = 'ok' | 'denied' | 'unavailable';

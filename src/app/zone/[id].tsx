@@ -59,8 +59,8 @@ export default function ZoneDetailScreen() {
             borderCurve: 'continuous',
             padding: Spacing.four,
             gap: Spacing.three,
-            experimental_backgroundImage: 'linear-gradient(135deg, #22A559 0%, #14532D 100%)',
-            boxShadow: '0 16px 30px rgba(27, 122, 67, 0.28)',
+            experimental_backgroundImage: 'linear-gradient(135deg, #04A077 0%, #024737 100%)',
+            boxShadow: '0 16px 30px rgba(3, 98, 76, 0.28)',
           }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three }}>
             <View

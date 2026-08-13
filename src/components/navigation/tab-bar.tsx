@@ -94,7 +94,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
               alignItems: 'center',
               justifyContent: 'center',
               backgroundColor: theme.primary,
-              boxShadow: '0 10px 22px rgba(27, 122, 67, 0.45)',
+              boxShadow: '0 10px 22px rgba(3, 98, 76, 0.45)',
             }}>
             <Icon name="microphone" size={26} color="#fff" />
           </Pressable>

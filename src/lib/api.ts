@@ -110,18 +110,63 @@ export interface ApiAlert {
   device_name?: string;
 }
 
+export type TriggerType = 'SENSOR_THRESHOLD' | 'TIME_BASED' | 'DEVICE_STATUS';
+export type ConditionOp = 'GT' | 'LT' | 'EQ' | 'GTE' | 'LTE';
+
 export interface ApiAutomation {
   id: number;
   name: string;
   description?: string;
-  trigger_type?: 'SENSOR_THRESHOLD' | 'TIME_BASED' | 'DEVICE_STATUS';
+  trigger_type?: TriggerType;
+  trigger_device_id?: number;
   trigger_device_name?: string;
-  trigger_condition?: 'GT' | 'LT' | 'EQ' | 'GTE' | 'LTE';
+  trigger_field?: string;
+  trigger_condition?: ConditionOp;
   trigger_value?: number;
   trigger_time?: string;
+  action_all_devices?: boolean;
+  action_device_id?: number;
   action_device_name?: string;
   action_state?: boolean;
+  action_duration_seconds?: number;
   enabled?: boolean;
+  last_triggered_at?: string;
+  created_at?: string;
+}
+
+/**
+ * Payload envoyé au backend pour créer / modifier une automation.
+ * Réplique exactement le contrat de l'appli web (SmartHouse).
+ */
+export interface AutomationPayload {
+  name: string;
+  description?: string;
+  trigger_type: TriggerType;
+  trigger_device_id?: number;
+  trigger_field?: string;
+  trigger_condition?: ConditionOp;
+  trigger_value?: number;
+  trigger_time?: string;
+  action_all_devices?: boolean;
+  action_device_id?: number;
+  action_state: boolean;
+  action_duration_seconds?: number;
+  enabled?: boolean;
+}
+
+/** Appareil générique (capteur INPUT ou actionneur OUTPUT) — endpoint /api/devices. */
+export interface ApiDevice {
+  id: number;
+  name: string;
+  type: 'INPUT' | 'OUTPUT';
+  status: 'ONLINE' | 'OFFLINE';
+  zone?: string;
+  description?: string;
+  signal_type?: string;
+  data_type?: string;
+  unit?: string;
+  min_value?: number;
+  max_value?: number;
 }
 
 // ── Endpoints ───────────────────────────────────────────────────────────
@@ -149,13 +194,34 @@ export const api = {
   getSensorLatest: () =>
     request<Record<string, unknown>>('GET', '/api/sensors/latest'),
 
+  getSensorHistory: (fromISO: string, toISO: string, limit = 200) =>
+    request<{ readings?: ApiSensorReading[] } | ApiSensorReading[]>(
+      'GET',
+      `/api/sensors/history?from=${encodeURIComponent(fromISO)}&to=${encodeURIComponent(toISO)}&limit=${limit}`,
+    ),
+
   getAlerts: () => request<{ alerts?: ApiAlert[] } | ApiAlert[]>('GET', '/api/alerts'),
 
   resolveAlert: (id: number) => request<unknown>('PATCH', `/api/alerts/${id}/resolve`),
 
+  getDevices: () =>
+    request<{ devices?: ApiDevice[] } | ApiDevice[]>('GET', '/api/devices'),
+
   getAutomations: () =>
     request<{ automations?: ApiAutomation[] } | ApiAutomation[]>('GET', '/api/automations'),
 
+  createAutomation: (payload: AutomationPayload) =>
+    request<{ automation?: ApiAutomation }>('POST', '/api/automations', payload),
+
+  updateAutomation: (id: number, payload: AutomationPayload) =>
+    request<{ automation?: ApiAutomation }>('PUT', `/api/automations/${id}`, payload),
+
+  deleteAutomation: (id: number) =>
+    request<unknown>('DELETE', `/api/automations/${id}`),
+
   toggleAutomation: (id: number) =>
     request<{ automation?: ApiAutomation }>('PATCH', `/api/automations/${id}/toggle`),
+
+  getServerTime: () =>
+    request<{ hhmm?: string; timezone?: string }>('GET', '/api/time'),
 };

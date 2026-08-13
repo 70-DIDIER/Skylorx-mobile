@@ -76,7 +76,7 @@ export default function AddDeviceScreen() {
               backgroundColor: theme.primary,
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 12px 26px rgba(27, 122, 67, 0.30)',
+              boxShadow: '0 12px 26px rgba(3, 98, 76, 0.30)',
             }}>
             <Icon name={TYPE_META[type].icon} size={40} color="#fff" />
           </View>
@@ -193,7 +193,7 @@ export default function AddDeviceScreen() {
             flexDirection: 'row',
             gap: Spacing.two,
             opacity: canSave ? 1 : 0.5,
-            boxShadow: '0 10px 24px rgba(27, 122, 67, 0.30)',
+            boxShadow: '0 10px 24px rgba(3, 98, 76, 0.30)',
           }}>
           <Icon name="check" size={20} color="#fff" />
           <ThemedText type="defaultBold" style={{ color: '#fff' }}>

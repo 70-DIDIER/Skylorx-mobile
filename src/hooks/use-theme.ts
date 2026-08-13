@@ -1,14 +1,13 @@
 /**
- * Learn more about light and dark modes:
- * https://docs.expo.dev/guides/color-schemes/
+ * Retourne la palette active en tenant compte du mode choisi par
+ * l'utilisateur (Système / Clair / Sombre) — voir `@/store/theme-store`.
+ * Learn more: https://docs.expo.dev/guides/color-schemes/
  */
 
 import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useResolvedScheme } from '@/store/theme-store';
 
 export function useTheme() {
-  const scheme = useColorScheme();
-  const theme = scheme === 'unspecified' ? 'light' : scheme;
-
-  return Colors[theme];
+  const scheme = useResolvedScheme();
+  return Colors[scheme];
 }

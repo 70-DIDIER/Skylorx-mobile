@@ -22,7 +22,7 @@ export function toBool(v: unknown): boolean {
 
 // ── Utilisateur ─────────────────────────────────────────────────────────
 
-const AVATAR_COLORS = ['#1B7A43', '#2563EB', '#7C3AED', '#E0A106', '#DC2626', '#0EA5A5'];
+const AVATAR_COLORS = ['#03624C', '#2563EB', '#7C3AED', '#E0A106', '#DC2626', '#0EA5A5'];
 
 export function adaptUser(raw: ApiUser): User {
   const name = raw.name ?? '';

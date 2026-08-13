@@ -56,7 +56,7 @@ export default function DeviceDetailScreen() {
               alignItems: 'center',
               justifyContent: 'center',
               backgroundColor: on ? theme.primary : theme.backgroundSelected,
-              boxShadow: on ? '0 14px 30px rgba(27, 122, 67, 0.35)' : 'none',
+              boxShadow: on ? '0 14px 30px rgba(3, 98, 76, 0.35)' : 'none',
             }}>
             <Icon name={device.icon} size={50} color={on ? '#fff' : theme.textSecondary} />
           </View>

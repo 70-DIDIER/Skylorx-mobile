@@ -4,7 +4,6 @@ import { io, type Socket } from 'socket.io-client';
 import {
   scenes as initialScenes,
   type Alert,
-  type Automation,
   type Device,
   type Scene,
   type SensorSummary,
@@ -13,13 +12,19 @@ import {
 import {
   adaptActuator,
   adaptAlert,
-  adaptAutomation,
   buildSensorSummary,
   buildZones,
   mergeLiveSensor,
   toBool,
 } from '@/lib/adapters';
-import { api, type ApiActuator, type ApiAlert, type ApiAutomation, type ApiSensorReading } from '@/lib/api';
+import {
+  api,
+  type ApiActuator,
+  type ApiAlert,
+  type ApiAutomation,
+  type ApiSensorReading,
+  type AutomationPayload,
+} from '@/lib/api';
 import { WS_URL } from '@/lib/config';
 import { storageGet, TOKEN_KEY } from '@/lib/storage';
 import { useAuth } from '@/store/auth-store';
@@ -32,7 +37,7 @@ type HomeContextValue = {
   devices: Device[];
   zones: Zone[];
   scenes: Scene[];
-  automations: Automation[];
+  automations: ApiAutomation[];
   alerts: Alert[];
   sensorSummary: SensorSummary;
   loading: boolean;
@@ -40,15 +45,24 @@ type HomeContextValue = {
   esp32Online: boolean;
   refresh: () => void;
   toggleDevice: (id: number) => void;
+  setDeviceState: (id: number, state: boolean) => void;
   setDeviceValue: (id: number, value: number) => void;
   addDevice: (device: Omit<Device, 'id'>) => void;
   activateScene: (id: number) => void;
   toggleAutomation: (id: number) => void;
+  createAutomation: (payload: AutomationPayload) => Promise<void>;
+  updateAutomation: (id: number, payload: AutomationPayload) => Promise<void>;
+  deleteAutomation: (id: number) => Promise<void>;
   resolveAlert: (id: number) => void;
   addAlert: (alert: Omit<Alert, 'id'>) => Alert;
   activeDevices: number;
   totalPower: number;
   unresolvedAlerts: number;
+  toggleAllOn: () => void;
+  toggleAllOff: () => void;
+  allOn: boolean;
+  anyOn: boolean;
+  anyPending: boolean;
 };
 
 const HomeContext = createContext<HomeContextValue | null>(null);
@@ -64,7 +78,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
 
   const [devices, setDevices] = useState<Device[]>([]);
   const [readings, setReadings] = useState<ApiSensorReading[]>([]);
-  const [automations, setAutomations] = useState<Automation[]>([]);
+  const [automations, setAutomations] = useState<ApiAutomation[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [scenes, setScenes] = useState<Scene[]>(initialScenes);
   const [sensorSummary, setSensorSummary] = useState<SensorSummary>(EMPTY_SENSORS);
@@ -105,7 +119,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       setAlerts(list);
     }
     if (aut.status === 'fulfilled') {
-      setAutomations(unwrap<ApiAutomation>(aut.value, 'automations').map(adaptAutomation));
+      setAutomations(unwrap<ApiAutomation>(aut.value, 'automations'));
     }
     setLoading(false);
   }, [token]);
@@ -126,21 +140,34 @@ export function HomeProvider({ children }: { children: ReactNode }) {
     let socket: Socket | null = null;
     let cancelled = false;
 
-    (async () => {
+    const connectSocket = async () => {
       const t = (await storageGet(TOKEN_KEY)) ?? token;
-      if (cancelled) return;
+      if (cancelled || !t) return;
+
       socket = io(WS_URL, {
-        auth: { token: t },
-        transports: ['polling', 'websocket'],
+        auth: { token: t, userId: (await import('@/lib/storage').then(m => m.storageGet('skylorx_user'))).then(u => u ? JSON.parse(u).id : null) },
+        transports: ['websocket', 'polling'],
+        reconnection: true,
         reconnectionDelay: 1000,
         reconnectionDelayMax: 5000,
         reconnectionAttempts: Infinity,
+        timeout: 10000,
+        autoConnect: true,
       });
 
-      socket.on('connect', () => setConnected(true));
-      socket.on('disconnect', () => setConnected(false));
+      socket.on('connect', () => {
+        if (!cancelled) setConnected(true);
+      });
+      socket.on('disconnect', (reason) => {
+        if (!cancelled) setConnected(false);
+        console.log('[WS] Disconnected:', reason);
+      });
+      socket.on('connect_error', (err) => {
+        console.error('[WS] Connection error:', err.message);
+      });
 
       socket.on('sensor:update', (data: Record<string, unknown>) => {
+        if (cancelled) return;
         setEsp32Online(true);
         setSensorSummary((p) => mergeLiveSensor(p, data));
         const deviceId = data.deviceId as number;
@@ -163,18 +190,21 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       });
 
       socket.on('device:status', ({ deviceId, status }: { deviceId: number; status: 'ONLINE' | 'OFFLINE' }) => {
+        if (cancelled) return;
         if (status === 'ONLINE') setEsp32Online(true);
         setReadings((prev) => prev.map((r) => (r.device_id === deviceId ? { ...r, status } : r)));
         setDevices((prev) => prev.map((d) => (d.id === deviceId ? { ...d, status } : d)));
       });
 
       socket.on('actuator:update', (data: Record<string, unknown>) => {
+        if (cancelled) return;
         setDevices((prev) =>
           prev.map((d) => (d.id === (data.id as number) ? { ...d, state: toBool(data.state) } : d)),
         );
       });
 
       socket.on('alert:new', (data: ApiAlert) => {
+        if (cancelled) return;
         const alert = adaptAlert(data);
         if (!knownAlertIds.current.has(alert.id)) {
           knownAlertIds.current.add(alert.id);
@@ -183,20 +213,33 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       });
 
       socket.on('alert:resolved', ({ id }: { id: number }) => {
+        if (cancelled) return;
         setAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, resolved: true } : a)));
       });
 
       socket.on('device:online', ({ deviceIds }: { deviceIds?: number[] }) => {
+        if (cancelled) return;
         setEsp32Online(true);
         const mark = <T extends { status: 'ONLINE' | 'OFFLINE' }>(item: T, id: number) =>
           !deviceIds || deviceIds.includes(id) ? { ...item, status: 'ONLINE' as const } : item;
         setReadings((prev) => prev.map((r) => mark(r, r.device_id)));
         setDevices((prev) => prev.map((d) => mark(d, d.id)));
       });
-    })();
+    };
+
+    connectSocket();
 
     return () => {
       cancelled = true;
+      socket?.off('connect');
+      socket?.off('disconnect');
+      socket?.off('connect_error');
+      socket?.off('sensor:update');
+      socket?.off('device:status');
+      socket?.off('actuator:update');
+      socket?.off('alert:new');
+      socket?.off('alert:resolved');
+      socket?.off('device:online');
       socket?.disconnect();
       setConnected(false);
     };
@@ -205,20 +248,53 @@ export function HomeProvider({ children }: { children: ReactNode }) {
   // ── Zones dérivées (appareils + relevés) ──────────────────────────────
   const zones = useMemo(() => buildZones(devices, readings), [devices, readings]);
 
+  // Ref sur l'état courant des appareils : permet de calculer l'état cible
+  // d'un toggle de façon synchrone et fiable, même quand plusieurs toggles
+  // s'enchaînent dans le même tick (ex. « allume toutes les lumières »).
+  // On ne peut pas se fier à une valeur affectée à l'intérieur de l'updater
+  // de `setDevices` : React ne l'exécute de façon synchrone que pour la 1ʳᵉ
+  // mise à jour d'un batch (optimisation « eager state »).
+  const devicesRef = useRef<Device[]>(devices);
+  useEffect(() => {
+    devicesRef.current = devices;
+  }, [devices]);
+
   // ── Actions ───────────────────────────────────────────────────────────
   const toggleDevice = useCallback((id: number) => {
-    let next = false;
-    setDevices((prev) =>
-      prev.map((d) => {
-        if (d.id !== id) return d;
-        next = !d.state;
-        return { ...d, state: next };
-      }),
-    );
+    const current = devicesRef.current.find((d) => d.id === id);
+    if (!current) return;
+    const previousState = current.state;
+    const next = !previousState;
+    // Optimistic update
+    devicesRef.current = devicesRef.current.map((d) => (d.id === id ? { ...d, state: next } : d));
+    setDevices((prev) => prev.map((d) => (d.id === id ? { ...d, state: next } : d)));
     api.controlActuator(id, next).catch((err) => {
       const status = (err as { status?: number })?.status;
       if (status && status >= 400 && status < 500) {
-        setDevices((prev) => prev.map((d) => (d.id === id ? { ...d, state: !next } : d)));
+        // Rollback to previous state
+        devicesRef.current = devicesRef.current.map((d) =>
+          d.id === id ? { ...d, state: previousState } : d,
+        );
+        setDevices((prev) => prev.map((d) => (d.id === id ? { ...d, state: previousState } : d)));
+      }
+    });
+  }, []);
+
+  const setDeviceState = useCallback((id: number, state: boolean) => {
+    const current = devicesRef.current.find((d) => d.id === id);
+    if (!current) return;
+    if (current.state === state) return;
+    const previousState = current.state;
+    devicesRef.current = devicesRef.current.map((d) => (d.id === id ? { ...d, state } : d));
+    setDevices((prev) => prev.map((d) => (d.id === id ? { ...d, state } : d)));
+    api.controlActuator(id, state).catch((err) => {
+      const status = (err as { status?: number })?.status;
+      if (status && status >= 400 && status < 500) {
+        // Rollback to previous state
+        devicesRef.current = devicesRef.current.map((d) =>
+          d.id === id ? { ...d, state: previousState } : d,
+        );
+        setDevices((prev) => prev.map((d) => (d.id === id ? { ...d, state: previousState } : d)));
       }
     });
   }, []);
@@ -238,12 +314,47 @@ export function HomeProvider({ children }: { children: ReactNode }) {
     setScenes((prev) => prev.map((s) => ({ ...s, active: s.id === id })));
   }, []);
 
+  const reloadAutomations = useCallback(async () => {
+    try {
+      const res = await api.getAutomations();
+      setAutomations(unwrap<ApiAutomation>(res, 'automations'));
+    } catch {}
+  }, []);
+
   const toggleAutomation = useCallback((id: number) => {
     setAutomations((prev) => prev.map((a) => (a.id === id ? { ...a, enabled: !a.enabled } : a)));
     api.toggleAutomation(id).catch(() => {
       setAutomations((prev) => prev.map((a) => (a.id === id ? { ...a, enabled: !a.enabled } : a)));
     });
   }, []);
+
+  const createAutomation = useCallback(
+    async (payload: AutomationPayload) => {
+      await api.createAutomation(payload);
+      await reloadAutomations();
+    },
+    [reloadAutomations],
+  );
+
+  const updateAutomation = useCallback(
+    async (id: number, payload: AutomationPayload) => {
+      await api.updateAutomation(id, payload);
+      await reloadAutomations();
+    },
+    [reloadAutomations],
+  );
+
+  const deleteAutomation = useCallback(
+    async (id: number) => {
+      setAutomations((prev) => prev.filter((a) => a.id !== id));
+      try {
+        await api.deleteAutomation(id);
+      } catch {
+        await reloadAutomations();
+      }
+    },
+    [reloadAutomations],
+  );
 
   const resolveAlert = useCallback((id: number) => {
     setAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, resolved: true } : a)));
@@ -257,22 +368,74 @@ export function HomeProvider({ children }: { children: ReactNode }) {
     return created;
   }, []);
 
+  // Helper to sequence API calls with small delay to avoid rate limiting
+  const sequenceControl = useCallback(async (deviceIds: number[], targetState: boolean) => {
+    for (let i = 0; i < deviceIds.length; i++) {
+      const id = deviceIds[i];
+      const current = devicesRef.current.find((d) => d.id === id);
+      if (!current || current.state === targetState) continue;
+      
+      const previousState = current.state;
+      devicesRef.current = devicesRef.current.map((d) => (d.id === id ? { ...d, state: targetState } : d));
+      setDevices((prev) => prev.map((d) => (d.id === id ? { ...d, state: targetState } : d)));
+      
+      try {
+        await api.controlActuator(id, targetState);
+      } catch (err) {
+        const status = (err as { status?: number })?.status;
+        if (status && status >= 400 && status < 500) {
+          devicesRef.current = devicesRef.current.map((d) =>
+            d.id === id ? { ...d, state: previousState } : d,
+          );
+          setDevices((prev) => prev.map((d) => (d.id === id ? { ...d, state: previousState } : d)));
+        }
+      }
+      
+      // Small delay between calls to avoid overwhelming the backend/ESP32
+      if (i < deviceIds.length - 1) {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    }
+  }, []);
+
+  const toggleAllOn = useCallback(() => {
+    const onlineDevices = devicesRef.current.filter((d) => d.status === 'ONLINE' && !d.state);
+    const deviceIds = onlineDevices.map((d) => d.id);
+    sequenceControl(deviceIds, true);
+  }, [sequenceControl]);
+
+  const toggleAllOff = useCallback(() => {
+    const onlineDevices = devicesRef.current.filter((d) => d.status === 'ONLINE' && d.state);
+    const deviceIds = onlineDevices.map((d) => d.id);
+    sequenceControl(deviceIds, false);
+  }, [sequenceControl]);
+
   const value = useMemo<HomeContextValue>(() => {
     const active = devices.filter((d) => d.state && d.status === 'ONLINE');
+    const onlineDevices = devices.filter((d) => d.status === 'ONLINE');
+    const allOnValue = onlineDevices.length > 0 && onlineDevices.every((d) => d.state);
+    const anyOnValue = onlineDevices.some((d) => d.state);
     return {
       devices, zones, scenes, automations, alerts, sensorSummary,
       loading, connected, esp32Online,
       refresh: load,
-      toggleDevice, setDeviceValue, addDevice, activateScene, toggleAutomation,
+      toggleDevice, setDeviceState, setDeviceValue, addDevice, activateScene, toggleAutomation,
+      createAutomation, updateAutomation, deleteAutomation,
       resolveAlert, addAlert,
+      toggleAllOn, toggleAllOff,
       activeDevices: active.length,
       totalPower: active.reduce((sum, d) => sum + (d.power ?? 0), 0),
       unresolvedAlerts: alerts.filter((a) => !a.resolved).length,
+      allOn: allOnValue,
+      anyOn: anyOnValue,
+      anyPending: false,
     };
   }, [
     devices, zones, scenes, automations, alerts, sensorSummary,
     loading, connected, esp32Online, load,
-    toggleDevice, setDeviceValue, addDevice, activateScene, toggleAutomation, resolveAlert, addAlert,
+    toggleDevice, setDeviceState, setDeviceValue, addDevice, activateScene, toggleAutomation,
+    createAutomation, updateAutomation, deleteAutomation, resolveAlert, addAlert,
+    toggleAllOn, toggleAllOff,
   ]);
 
   return <HomeContext value={value}>{children}</HomeContext>;

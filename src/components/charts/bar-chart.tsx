@@ -20,11 +20,15 @@ export function BarChart({
   const theme = useTheme();
   const max = Math.max(...data.map((d) => d.value));
 
+  // Place réservée en haut (étiquette de valeur) et en bas (jour) pour que la
+  // barre la plus haute + ses libellés tiennent dans `height` sans déborder.
+  const LABELS_SPACE = 48;
+
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', height, gap: Spacing.two }}>
       {data.map((d) => {
         const isMax = highlightMax && d.value === max;
-        const barHeight = Math.max(8, (d.value / max) * (height - 30));
+        const barHeight = Math.max(8, (d.value / max) * (height - LABELS_SPACE));
         return (
           <View key={d.label} style={{ flex: 1, alignItems: 'center', gap: Spacing.two }}>
             {isMax ? (

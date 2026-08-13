@@ -22,32 +22,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Restaure la session persistée au démarrage.
   useEffect(() => {
+    let active = true;
     (async () => {
-      const [t, u] = await Promise.all([storageGet(TOKEN_KEY), storageGet(USER_KEY)]);
-      if (t) {
-        setToken(t);
-        if (u) {
-          try {
-            setUser(JSON.parse(u) as User);
-          } catch {
-            /* ignore */
+      try {
+        const [t, u] = await Promise.all([storageGet(TOKEN_KEY), storageGet(USER_KEY)]);
+        if (!active) return;
+
+        if (t) {
+          setToken(t);
+          if (u) {
+            try {
+              setUser(JSON.parse(u) as User);
+            } catch {
+              /* ignore */
+            }
           }
-        }
-        // Rafraîchit le profil en arrière-plan (best-effort).
-        api
-          .getMe()
-          .then((res) => {
+          // Rafraîchit le profil en arrière-plan (best-effort).
+          try {
+            const res = await api.getMe();
             const raw = res.user ?? res;
             if (raw?.email) {
               const adapted = adaptUser(raw);
               setUser(adapted);
-              storageSet(USER_KEY, JSON.stringify(adapted));
+              await storageSet(USER_KEY, JSON.stringify(adapted));
             }
-          })
-          .catch(() => {});
+          } catch {
+            // Token invalide/expiré → nettoyer la session
+            await Promise.all([storageDelete(TOKEN_KEY), storageDelete(USER_KEY)]);
+            if (active) {
+              setToken(null);
+              setUser(null);
+            }
+          }
+        }
+      } finally {
+        if (active) setIsLoading(false);
       }
-      setIsLoading(false);
     })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {

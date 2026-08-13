@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BarChart } from '@/components/charts/bar-chart';
@@ -11,8 +11,65 @@ import { energyStats, energyWeek } from '@/data/fake-data';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth } from '@/store/auth-store';
 import { useHome } from '@/store/home-store';
+import { useThemeMode, type ThemeMode } from '@/store/theme-store';
 
-type Row = { icon: IconName; label: string; tint: string; value?: string; danger?: boolean };
+type Row = {
+  icon: IconName;
+  label: string;
+  tint: string;
+  value?: string;
+  danger?: boolean;
+  onPress?: () => void;
+};
+
+const APPEARANCE_OPTIONS: { mode: ThemeMode; label: string; icon: IconName }[] = [
+  { mode: 'system', label: 'Système', icon: 'theme-light-dark' },
+  { mode: 'light', label: 'Clair', icon: 'white-balance-sunny' },
+  { mode: 'dark', label: 'Sombre', icon: 'moon-waning-crescent' },
+];
+
+function AppearanceSelector() {
+  const theme = useTheme();
+  const { mode, setMode } = useThemeMode();
+
+  return (
+    <View style={{ flexDirection: 'row', gap: Spacing.two }}>
+      {APPEARANCE_OPTIONS.map((opt) => {
+        const active = mode === opt.mode;
+        return (
+          <Pressable
+            key={opt.mode}
+            onPress={() => setMode(opt.mode)}
+            style={{
+              flex: 1,
+              alignItems: 'center',
+              gap: 6,
+              paddingVertical: Spacing.four,
+              borderRadius: Radius.md,
+              borderCurve: 'continuous',
+              borderWidth: 1,
+              borderColor: active ? theme.primary : theme.border,
+              backgroundColor: active ? theme.primarySoft : theme.backgroundElement,
+            }}>
+            <Icon
+              name={opt.icon}
+              size={22}
+              color={active ? theme.primary : theme.textSecondary}
+            />
+            <ThemedText
+              type="caption"
+              style={{
+                color: active ? theme.primary : theme.textSecondary,
+                fontWeight: active ? '700' : '600',
+              }}>
+              {opt.label}
+            </ThemedText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 
 export default function ProfileScreen() {
   const theme = useTheme();
@@ -33,12 +90,52 @@ export default function ProfileScreen() {
   };
 
   const rows: Row[] = [
-    { icon: 'access-point', label: 'Serveur', tint: '#2563EB', value: connected ? 'Connecté' : 'Hors ligne' },
-    { icon: 'devices', label: 'Appareils', tint: '#E0A106', value: String(devices.length) },
-    { icon: 'map-marker-outline', label: 'Zones & pièces', tint: '#1B9E4B', value: String(zones.length) },
-    { icon: 'shield-lock-outline', label: 'Sécurité', tint: '#7C3AED' },
-    { icon: 'theme-light-dark', label: 'Apparence', tint: '#0EA5A5', value: 'Système' },
-    { icon: 'help-circle-outline', label: 'Aide & support', tint: '#5B6B61' },
+    {
+      icon: 'access-point',
+      label: 'Serveur',
+      tint: '#2563EB',
+      value: connected ? 'Connecté' : 'Hors ligne',
+      onPress: () =>
+        Alert.alert(
+          'Serveur',
+          connected
+            ? 'Connexion au serveur active. Les données sont synchronisées en temps réel.'
+            : 'Serveur injoignable. Vérifie que le backend est démarré et l’adresse configurée.',
+        ),
+    },
+    {
+      icon: 'devices',
+      label: 'Appareils',
+      tint: '#E0A106',
+      value: String(devices.length),
+      onPress: () => router.push('/devices'),
+    },
+    {
+      icon: 'map-marker-outline',
+      label: 'Zones & pièces',
+      tint: '#04A077',
+      value: String(zones.length),
+      onPress: () => router.push('/home'),
+    },
+    {
+      icon: 'shield-lock-outline',
+      label: 'Sécurité',
+      tint: '#7C3AED',
+      onPress: () => router.push('/alerts'),
+    },
+    {
+      icon: 'help-circle-outline',
+      label: 'Aide & support',
+      tint: '#64748B',
+      onPress: () =>
+        Alert.alert('Aide & support', 'Besoin d’aide ? Contacte l’équipe skylorx.', [
+          { text: 'Fermer', style: 'cancel' },
+          {
+            text: 'Écrire un e-mail',
+            onPress: () => Linking.openURL('mailto:support@skylorx.app'),
+          },
+        ]),
+    },
   ];
 
   return (
@@ -61,7 +158,7 @@ export default function ProfileScreen() {
             backgroundColor: user?.avatarColor ?? theme.primary,
             alignItems: 'center',
             justifyContent: 'center',
-            boxShadow: '0 10px 24px rgba(27, 122, 67, 0.30)',
+            boxShadow: '0 10px 24px rgba(3, 98, 76, 0.30)',
           }}>
           <ThemedText style={{ color: '#fff', fontSize: 30, fontWeight: '800' }}>
             {initials}
@@ -97,8 +194,8 @@ export default function ProfileScreen() {
       <View style={{ gap: Spacing.three }}>
         <SectionHeader title="Consommation" actionLabel="Détails" />
         <Card style={{ gap: Spacing.four }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: Spacing.four }}>
+            <View style={{ flexShrink: 1 }}>
               <ThemedText type="caption" style={{ color: theme.textSecondary }}>
                 Ce mois-ci
               </ThemedText>
@@ -125,6 +222,12 @@ export default function ProfileScreen() {
         </Card>
       </View>
 
+      {/* Apparence */}
+      <View style={{ gap: Spacing.three }}>
+        <SectionHeader title="Apparence" />
+        <AppearanceSelector />
+      </View>
+
       {/* Paramètres */}
       <View style={{ gap: Spacing.three }}>
         <SectionHeader title="Paramètres" />
@@ -132,7 +235,8 @@ export default function ProfileScreen() {
           {rows.map((row, i) => (
             <Pressable
               key={row.label}
-              style={{
+              onPress={row.onPress}
+              style={({ pressed }) => ({
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: Spacing.three,
@@ -140,7 +244,8 @@ export default function ProfileScreen() {
                 paddingVertical: Spacing.four,
                 borderTopWidth: i === 0 ? 0 : 1,
                 borderTopColor: theme.border,
-              }}>
+                backgroundColor: pressed ? theme.backgroundSelected : 'transparent',
+              })}>
               <View
                 style={{
                   width: 38,

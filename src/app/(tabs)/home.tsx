@@ -1,5 +1,5 @@
 import { Link, useRouter } from 'expo-router';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View, Switch } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AlertItem } from '@/components/home/alert-item';
@@ -26,7 +26,7 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
-  const { devices, scenes, alerts, sensorSummary, loading, activeDevices, totalPower, unresolvedAlerts } = useHome();
+  const { devices, scenes, alerts, sensorSummary, loading, activeDevices, totalPower, unresolvedAlerts, esp32Online, toggleAllOn, toggleAllOff, allOn, anyOn, anyPending } = useHome();
 
   const prenom = user?.prenom ?? 'Bienvenue';
   const initials = `${user?.prenom?.[0] ?? 'S'}${user?.nom?.[0] ?? ''}`.toUpperCase();
@@ -107,9 +107,8 @@ export default function HomeScreen() {
           borderCurve: 'continuous',
           padding: Spacing.five,
           overflow: 'hidden',
-          experimental_backgroundImage:
-            'linear-gradient(135deg, #22A559 0%, #1B7A43 55%, #14532D 100%)',
-          boxShadow: '0 16px 32px rgba(27, 122, 67, 0.30)',
+          backgroundColor: '#03624C',
+          boxShadow: '0 16px 32px rgba(3, 98, 76, 0.30)',
         }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <View style={{ gap: 4 }}>
@@ -173,15 +172,86 @@ export default function HomeScreen() {
         </View>
       </View>
 
+      {/* ESP32 offline banner */}
+      {!esp32Online && (
+        <View
+          style={{
+            marginHorizontal: Spacing.four,
+            borderRadius: Radius.lg,
+            padding: Spacing.four,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: Spacing.three,
+            backgroundColor: 'rgba(239,68,68,0.07)',
+            borderWidth: 1,
+            borderColor: 'rgba(239,68,68,0.2)',
+          }}>
+          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#f87171' }} />
+          <ThemedText type="small" style={{ color: '#f87171', fontWeight: '700' }}>ESP32 hors ligne</ThemedText>
+          <View style={{ flex: 1 }} />
+        </View>
+      )}
+
+      {/* Master toggle card */}
+      <Pressable
+        onPress={() => allOn ? toggleAllOff() : toggleAllOn()}
+        style={{
+          marginHorizontal: Spacing.four,
+          borderRadius: Radius.lg,
+          borderCurve: 'continuous',
+          padding: Spacing.four,
+          gap: Spacing.three,
+          minHeight: 100,
+          justifyContent: 'space-between',
+          backgroundColor: anyOn ? theme.primary : theme.card,
+          boxShadow: anyOn
+            ? '0 10px 24px rgba(3, 98, 76, 0.30)'
+            : '0 6px 20px rgba(15, 26, 20, 0.06)',
+        }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <View
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: Radius.md,
+              borderCurve: 'continuous',
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: anyOn ? 'rgba(255,255,255,0.18)' : theme.primarySoft,
+            }}>
+            <Icon name="power" size={24} color={anyOn ? '#fff' : theme.primary} />
+          </View>
+          <Switch
+            value={allOn}
+            onValueChange={() => allOn ? toggleAllOff() : toggleAllOn()}
+            trackColor={{ true: 'rgba(255,255,255,0.45)', false: theme.backgroundSelected }}
+            thumbColor={anyOn ? '#fff' : theme.card}
+            ios_backgroundColor={theme.backgroundSelected}
+          />
+        </View>
+
+        <View style={{ gap: 2 }}>
+          <ThemedText type="defaultBold" style={{ color: anyOn ? '#fff' : theme.text }}>
+            Tout allumer / éteindre
+          </ThemedText>
+          <ThemedText
+            type="caption"
+            style={{ color: anyOn ? 'rgba(255,255,255,0.85)' : theme.textSecondary }}>
+            Maison · {allOn ? 'ON' : anyOn ? `${activeDevices} allumé(s)` : 'OFF'}
+            {anyPending && ' (en cours...)'}
+          </ThemedText>
+        </View>
+      </Pressable>
+
       {/* Capteurs */}
       <View style={{ gap: Spacing.three }}>
-        <SectionHeader title="Environnement" />
+        <SectionHeader title="Environnement" actionLabel="Historique" onAction={() => router.push('/history')} />
         <View style={{ flexDirection: 'row', gap: Spacing.three }}>
           <SensorStat icon="thermometer" label="Température" value={sensorSummary.temperature} unit="°C" tint="#E0A106" />
           <SensorStat icon="water-percent" label="Humidité" value={sensorSummary.humidity} unit="%" tint="#2563EB" />
         </View>
         <View style={{ flexDirection: 'row', gap: Spacing.three }}>
-          <SensorStat icon="leaf" label="Qualité air" value={sensorSummary.airQuality} tint="#1B9E4B" />
+          <SensorStat icon="leaf" label="Qualité air" value={sensorSummary.airQuality} tint="#04A077" />
           <SensorStat icon="gas-cylinder" label="Gaz" value={sensorSummary.gas} unit="ppm" tint="#DC2626" />
         </View>
       </View>

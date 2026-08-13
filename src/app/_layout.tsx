@@ -5,18 +5,26 @@ import {
 } from '@react-navigation/native';
 import { Stack } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { useEffect } from 'react';
 
 import { BrandedSystemBars } from '@/components/ui/branded-system-bars';
 import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
 import { setupNotifications } from '@/lib/notifications';
 import { AuthProvider } from '@/store/auth-store';
 import { HomeProvider } from '@/store/home-store';
+import { ThemeModeProvider, useResolvedScheme } from '@/store/theme-store';
 
 export default function RootLayout() {
-  const scheme = useColorScheme();
+  return (
+    <ThemeModeProvider>
+      <RootLayoutNav />
+    </ThemeModeProvider>
+  );
+}
+
+function RootLayoutNav() {
+  const scheme = useResolvedScheme();
   const isDark = scheme === 'dark';
   const palette = Colors[isDark ? 'dark' : 'light'];
 
@@ -38,7 +46,7 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <AuthProvider>
           <HomeProvider>
           <ThemeProvider value={navTheme}>
@@ -49,6 +57,7 @@ export default function RootLayout() {
               <Stack.Screen name="device/[id]" options={{ presentation: 'card' }} />
               <Stack.Screen name="zone/[id]" options={{ presentation: 'card' }} />
               <Stack.Screen name="alerts" options={{ presentation: 'card' }} />
+              <Stack.Screen name="history" options={{ presentation: 'card' }} />
               <Stack.Screen name="voice" options={{ presentation: 'modal' }} />
               <Stack.Screen name="add-device" options={{ presentation: 'modal' }} />
             </Stack>

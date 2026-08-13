@@ -30,7 +30,7 @@ export const currentUser: User = {
   nom: 'Guin',
   email: 'kiznetservice@outlook.com',
   role: 'ADMIN',
-  avatarColor: '#1B7A43',
+  avatarColor: '#03624C',
 };
 
 export interface SensorSummary {
@@ -137,7 +137,7 @@ export const scenes: Scene[] = [
   { id: 1, name: 'Bonjour', description: 'Volets + lumières douces', icon: 'weather-sunset-up', color: '#E0A106', active: false },
   { id: 2, name: 'Absent', description: 'Tout éteint + alarme', icon: 'shield-home', color: '#2563EB', active: true },
   { id: 3, name: 'Cinéma', description: 'Ambiance tamisée', icon: 'movie-open', color: '#7C3AED', active: false },
-  { id: 4, name: 'Nuit', description: 'Verrouillage + veille', icon: 'weather-night', color: '#1B7A43', active: false },
+  { id: 4, name: 'Nuit', description: 'Verrouillage + veille', icon: 'weather-night', color: '#03624C', active: false },
 ];
 
 export interface Automation {

@@ -1,47 +1,36 @@
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Brand } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useResolvedScheme } from '@/store/theme-store';
 
 /**
- * Colore la barre de statut (haut) ET la barre de navigation / zone de geste
- * (bas) avec le vert de marque.
+ * Colore la zone derrière la barre de statut (haut) et la barre de navigation
+ * gestuelle (bas) avec le vert de marque.
  *
- * Deux approches combinées car le rendu Android varie :
- *  - on peint nous-mêmes les zones de safe area (fonctionne en edge-to-edge) ;
- *  - on colore aussi la barre de navigation système via expo-navigation-bar
- *    (utile quand l'inset bas vaut 0). Les appels sont protégés car certains
- *    sont ignorés en mode edge-to-edge.
+ * ⚠️ Edge-to-edge (obligatoire depuis Expo SDK 54) : l'OS rend ces barres
+ * TRANSPARENTES. `StatusBar.backgroundColor`, `translucent` et
+ * `expo-navigation-bar.setBackgroundColorAsync` sont dépréciés / no-op — on
+ * peint donc nous-mêmes les zones de safe-area.
+ *
+ * Le clignotement « la bande disparaît puis revient » venait d'`insets.top`
+ * momentanément à 0 (les insets arrivent de façon asynchrone). Corrigé en
+ * fournissant `initialWindowMetrics` au SafeAreaProvider (voir `_layout.tsx`) :
+ * les insets sont connus dès la première frame, la bande ne s'écrase plus.
+ *
+ * NB : Expo Go est une app hôte partagée avec ses propres flags de fenêtre ;
+ * le rendu des barres peut y différer. Le dev build / APK fait foi.
  */
 export function BrandedSystemBars() {
   const insets = useSafeAreaInsets();
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useResolvedScheme() === 'dark';
   const color = isDark ? Brand.greenDark : Brand.green;
-
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const NavigationBar = await import('expo-navigation-bar');
-        if (cancelled) return;
-        await NavigationBar.setButtonStyleAsync('light');
-        await NavigationBar.setBackgroundColorAsync(color);
-      } catch {
-        // ignoré (ex. mode edge-to-edge : la bande peinte prend le relais)
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [color]);
 
   return (
     <>
-      <StatusBar style="light" />
+      {/* Bande verte foncée → icônes claires en permanence. */}
+      <StatusBar style="light" animated />
       <View
         pointerEvents="none"
         style={{

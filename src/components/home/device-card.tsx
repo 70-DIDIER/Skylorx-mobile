@@ -10,7 +10,7 @@ import { useHome } from '@/store/home-store';
 
 export function DeviceCard({ device }: { device: Device }) {
   const theme = useTheme();
-  const { toggleDevice } = useHome();
+  const { setDeviceState } = useHome();
   const on = device.state && device.status === 'ONLINE';
   const offline = device.status === 'OFFLINE';
 
@@ -27,7 +27,7 @@ export function DeviceCard({ device }: { device: Device }) {
           minHeight: 132,
           justifyContent: 'space-between',
           boxShadow: on
-            ? '0 10px 24px rgba(27, 122, 67, 0.30)'
+            ? '0 10px 24px rgba(3, 98, 76, 0.30)'
             : '0 6px 20px rgba(15, 26, 20, 0.06)',
           opacity: offline ? 0.6 : 1,
         }}>
@@ -47,7 +47,7 @@ export function DeviceCard({ device }: { device: Device }) {
           <Switch
             value={on}
             disabled={offline}
-            onValueChange={() => toggleDevice(device.id)}
+            onValueChange={(value) => setDeviceState(device.id, value)}
             trackColor={{ true: 'rgba(255,255,255,0.45)', false: theme.backgroundSelected }}
             thumbColor={Platform.OS === 'android' ? (on ? '#fff' : theme.card) : undefined}
             ios_backgroundColor={theme.backgroundSelected}
