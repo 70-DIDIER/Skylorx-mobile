@@ -26,7 +26,7 @@ import {
   type AutomationPayload,
 } from '@/lib/api';
 import { WS_URL } from '@/lib/config';
-import { storageGet, TOKEN_KEY } from '@/lib/storage';
+import { storageGet, TOKEN_KEY, USER_KEY } from '@/lib/storage';
 import { useAuth } from '@/store/auth-store';
 
 const EMPTY_SENSORS: SensorSummary = {
@@ -144,8 +144,12 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       const t = (await storageGet(TOKEN_KEY)) ?? token;
       if (cancelled || !t) return;
 
+      const userRaw = await storageGet(USER_KEY);
+      const userId = userRaw ? (JSON.parse(userRaw)?.id ?? null) : null;
+      if (cancelled) return;
+
       socket = io(WS_URL, {
-        auth: { token: t, userId: (await import('@/lib/storage').then(m => m.storageGet('skylorx_user'))).then(u => u ? JSON.parse(u).id : null) },
+        auth: { token: t, userId },
         transports: ['websocket', 'polling'],
         reconnection: true,
         reconnectionDelay: 1000,
@@ -155,7 +159,14 @@ export function HomeProvider({ children }: { children: ReactNode }) {
         autoConnect: true,
       });
 
+      // Le serveur temps réel (Render free tier) peut être en veille ou hors
+      // ligne : socket.io retente indéfiniment (reconnectionAttempts: Infinity).
+      // On ne journalise l'échec qu'une seule fois par « série » de tentatives
+      // pour ne pas spammer la console à chaque retry (toutes les ~1-5 s).
+      let loggedConnectError = false;
+
       socket.on('connect', () => {
+        loggedConnectError = false;
         if (!cancelled) setConnected(true);
       });
       socket.on('disconnect', (reason) => {
@@ -163,7 +174,10 @@ export function HomeProvider({ children }: { children: ReactNode }) {
         console.log('[WS] Disconnected:', reason);
       });
       socket.on('connect_error', (err) => {
-        console.error('[WS] Connection error:', err.message);
+        if (!loggedConnectError) {
+          loggedConnectError = true;
+          console.warn('[WS] Connection error (nouvelles tentatives en arrière-plan):', err.message);
+        }
       });
 
       socket.on('sensor:update', (data: Record<string, unknown>) => {
@@ -310,10 +324,6 @@ export function HomeProvider({ children }: { children: ReactNode }) {
     ]);
   }, []);
 
-  const activateScene = useCallback((id: number) => {
-    setScenes((prev) => prev.map((s) => ({ ...s, active: s.id === id })));
-  }, []);
-
   const reloadAutomations = useCallback(async () => {
     try {
       const res = await api.getAutomations();
@@ -409,6 +419,36 @@ export function HomeProvider({ children }: { children: ReactNode }) {
     const deviceIds = onlineDevices.map((d) => d.id);
     sequenceControl(deviceIds, false);
   }, [sequenceControl]);
+
+  // Ref sur les scènes courantes, pour lire leurs règles au moment de l'activation
+  // sans avoir à réabonner `activateScene` à chaque changement de `scenes`.
+  const scenesRef = useRef<Scene[]>(scenes);
+  useEffect(() => {
+    scenesRef.current = scenes;
+  }, [scenes]);
+
+  // ── Scènes : action concrète (comme « Tout allumer / éteindre ») ──────
+  // Applique les règles de la scène (par type d'appareil) aux appareils réels
+  // via `sequenceControl`, au lieu de se contenter de marquer la scène
+  // « active » sans effet — le backend n'ayant pas de notion de scène, tout
+  // se joue ici côté mobile en pilotant directement les actionneurs.
+  const activateScene = useCallback(
+    (id: number) => {
+      const scene = scenesRef.current.find((s) => s.id === id);
+      setScenes((prev) => prev.map((s) => ({ ...s, active: s.id === id })));
+      if (!scene?.rules?.length) return;
+
+      (async () => {
+        for (const rule of scene.rules) {
+          const deviceIds = devicesRef.current
+            .filter((d) => rule.types.includes(d.type) && d.status === 'ONLINE' && d.state !== rule.state)
+            .map((d) => d.id);
+          if (deviceIds.length > 0) await sequenceControl(deviceIds, rule.state);
+        }
+      })();
+    },
+    [sequenceControl],
+  );
 
   const value = useMemo<HomeContextValue>(() => {
     const active = devices.filter((d) => d.state && d.status === 'ONLINE');

@@ -140,10 +140,13 @@ export default function HomeScreen() {
         </View>
 
         <View style={{ marginTop: Spacing.five, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-          <View>
-            <ThemedText type="caption" style={{ color: 'rgba(255,255,255,0.75)' }}>
-              Consommation actuelle
-            </ThemedText>
+          <Pressable onPress={() => router.push('/energy')} hitSlop={6}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <ThemedText type="caption" style={{ color: 'rgba(255,255,255,0.75)' }}>
+                Consommation actuelle
+              </ThemedText>
+              <Icon name="chevron-right" size={14} color="rgba(255,255,255,0.75)" />
+            </View>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4 }}>
               <ThemedText style={{ color: '#fff', fontSize: 36, fontWeight: '800', lineHeight: 40 }}>
                 {(totalPower / 1000).toFixed(2)}
@@ -152,7 +155,7 @@ export default function HomeScreen() {
                 kW
               </ThemedText>
             </View>
-          </View>
+          </Pressable>
           <Pressable
             onPress={() => router.push('/(tabs)/devices')}
             style={{

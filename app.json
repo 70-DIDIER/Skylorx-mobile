@@ -8,7 +8,13 @@
     "scheme": "skylorx",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.koffididier.skylorx",
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "Autorise skylorx à reconnaître la parole pour piloter la maison à la voix.",
+        "NSMicrophoneUsageDescription": "Autorise skylorx à utiliser le micro pour la commande vocale.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -16,7 +22,10 @@
         "foregroundImage": "./assets/images/splash.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.koffididier.skylorx"
+      "package": "com.koffididier.skylorx",
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "output": "static",
@@ -50,7 +59,9 @@
         {
           "microphonePermission": "Autorise skylorx à utiliser le micro pour la commande vocale.",
           "speechRecognitionPermission": "Autorise skylorx à reconnaître la parole pour piloter la maison à la voix.",
-          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
         }
       ]
     ],

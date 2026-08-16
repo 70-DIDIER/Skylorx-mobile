@@ -124,6 +124,18 @@ export const alerts: Alert[] = [
   { id: 5, type: 'POWER_CUT', severity: 'INFO', zone: 'Maison', title: 'Micro-coupure secteur', message: 'Reprise automatique sur batterie.', icon: 'power-plug-off', time: 'hier', resolved: true },
 ];
 
+/**
+ * Règle appliquée par une scène : tous les appareils dont le `type` figure
+ * dans `types` sont mis à l'état `state` (allumé/éteint, ou ouvert/fermé
+ * pour les volets & serrures) lorsqu'on active la scène. C'est ce qui rend
+ * une scène « concrète » — comme l'action rapide « Tout allumer / éteindre »
+ * du tableau de bord — plutôt qu'un simple indicateur visuel.
+ */
+export interface SceneRule {
+  types: Device['type'][];
+  state: boolean;
+}
+
 export interface Scene {
   id: number;
   name: string;
@@ -131,13 +143,56 @@ export interface Scene {
   icon: IconKey;
   color: string;
   active: boolean;
+  /** Actions concrètes appliquées aux appareils lors de l'activation. */
+  rules: SceneRule[];
 }
 
 export const scenes: Scene[] = [
-  { id: 1, name: 'Bonjour', description: 'Volets + lumières douces', icon: 'weather-sunset-up', color: '#E0A106', active: false },
-  { id: 2, name: 'Absent', description: 'Tout éteint + alarme', icon: 'shield-home', color: '#2563EB', active: true },
-  { id: 3, name: 'Cinéma', description: 'Ambiance tamisée', icon: 'movie-open', color: '#7C3AED', active: false },
-  { id: 4, name: 'Nuit', description: 'Verrouillage + veille', icon: 'weather-night', color: '#03624C', active: false },
+  {
+    id: 1,
+    name: 'Bonjour',
+    description: 'Volets + lumières douces',
+    icon: 'weather-sunset-up',
+    color: '#E0A106',
+    active: false,
+    rules: [
+      { types: ['lumiere', 'volet'], state: true },
+      { types: ['chauffage'], state: false },
+    ],
+  },
+  {
+    id: 2,
+    name: 'Absent',
+    description: 'Tout éteint + verrouillage',
+    icon: 'shield-home',
+    color: '#2563EB',
+    active: true,
+    rules: [
+      { types: ['lumiere', 'climatisation', 'ventilateur', 'chauffage', 'prise'], state: false },
+      { types: ['serrure'], state: true },
+    ],
+  },
+  {
+    id: 3,
+    name: 'Cinéma',
+    description: 'Lumières et volets fermés',
+    icon: 'movie-open',
+    color: '#7C3AED',
+    active: false,
+    rules: [{ types: ['lumiere', 'volet'], state: false }],
+  },
+  {
+    id: 4,
+    name: 'Nuit',
+    description: 'Verrouillage + tout en veille',
+    icon: 'weather-night',
+    color: '#03624C',
+    active: false,
+    rules: [
+      { types: ['lumiere', 'climatisation', 'ventilateur', 'volet'], state: false },
+      { types: ['serrure'], state: true },
+    ],
+  },
 ];
 
 export interface Automation {

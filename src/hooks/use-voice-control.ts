@@ -171,6 +171,17 @@ export function useVoiceControl() {
     }
   }, []);
 
+  // requestStart - calls launch via a ref to avoid a circular dependency
+  // (launch is defined below, but requestStart is used above it in some callbacks).
+  const requestStart = useCallback((mode: Mode) => {
+    if (runningRef.current) {
+      pendingRef.current = mode;
+      try { ExpoSpeechRecognitionModule.abort(); } catch {}
+    } else {
+      launchRef.current(mode);
+    }
+  }, []);
+
   // scheduleWake - defined early so launch can use it via ref
   const scheduleWake = useCallback(
     (delayMs = 300) => {
@@ -179,21 +190,10 @@ export function useVoiceControl() {
         if (wakeActiveRef.current) requestStart('wake');
       }, delayMs);
     },
-    [clearWakeTimer],
+    [clearWakeTimer, requestStart],
   );
 
-  // requestStart - defined before launch
-  const requestStart = useCallback(
-    (mode: Mode) => {
-      if (runningRef.current) {
-        pendingRef.current = mode;
-        try { ExpoSpeechRecognitionModule.abort(); } catch {}
-      } else {
-        launch(mode);
-      }
-    },
-    [], // launch will be added via ref
-  );
+  const launchRef = useRef<(mode: Mode) => void>(() => {});
 
   // launch - uses scheduleWake via ref to avoid circular dependency
   const launch = useCallback(
@@ -249,19 +249,9 @@ export function useVoiceControl() {
     [speak, clearCmdTimeout, scheduleWake],
   );
 
-  // Update requestStart with launch reference
+  // Keep launchRef pointing at the latest launch implementation.
   useEffect(() => {
-    requestStart = useCallback(
-      (mode: Mode) => {
-        if (runningRef.current) {
-          pendingRef.current = mode;
-          try { ExpoSpeechRecognitionModule.abort(); } catch {}
-        } else {
-          launch(mode);
-        }
-      },
-      [launch],
-    );
+    launchRef.current = launch;
   }, [launch]);
 
   // Handlers

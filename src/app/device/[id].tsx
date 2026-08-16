@@ -5,7 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { ScreenHeader } from '@/components/ui/screen-header';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useHome } from '@/store/home-store';
 
@@ -26,7 +26,7 @@ export default function DeviceDetailScreen() {
     );
   }
 
-  const on = device.state && device.status === 'OFFLINE' ? false : device.state;
+  const on = device.status === 'OFFLINE' ? false : device.state;
   const isTemp = device.unit === '°C';
   const min = isTemp ? 16 : 0;
   const max = isTemp ? 30 : 100;

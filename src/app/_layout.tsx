@@ -2,7 +2,7 @@ import {
   DarkTheme,
   DefaultTheme,
   ThemeProvider,
-} from '@react-navigation/native';
+} from 'expo-router/react-navigation';
 import { Stack } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
@@ -58,7 +58,8 @@ function RootLayoutNav() {
               <Stack.Screen name="zone/[id]" options={{ presentation: 'card' }} />
               <Stack.Screen name="alerts" options={{ presentation: 'card' }} />
               <Stack.Screen name="history" options={{ presentation: 'card' }} />
-              <Stack.Screen name="voice" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="energy" options={{ presentation: 'card' }} />
+              
               <Stack.Screen name="add-device" options={{ presentation: 'modal' }} />
             </Stack>
           </ThemeProvider>

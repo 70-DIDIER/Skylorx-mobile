@@ -169,6 +169,36 @@ export interface ApiDevice {
   max_value?: number;
 }
 
+// ── Énergie / consommation (mêmes formes que l'appli web SmartHouse) ────
+
+export interface ApiEnergyTimelineBucket {
+  period_start: string;
+  total_wh: number;
+  total_kwh: number;
+  avg_power_w: number;
+}
+
+export interface ApiEnergyDeviceBreakdown {
+  device_id: number;
+  device_name: string;
+  zone: string;
+  total_wh: number;
+  total_kwh: number;
+  avg_power_w: number;
+  reading_count: number;
+  share_pct: number;
+}
+
+export interface ApiEnergyStats {
+  from: string;
+  to: string;
+  trunc: 'hour' | 'day' | 'month';
+  trunc_label?: string;
+  summary: { total_wh: number; total_kwh: number; device_count: number };
+  timeline: ApiEnergyTimelineBucket[];
+  by_device: ApiEnergyDeviceBreakdown[];
+}
+
 // ── Endpoints ───────────────────────────────────────────────────────────
 
 export const api = {
@@ -224,4 +254,12 @@ export const api = {
 
   getServerTime: () =>
     request<{ hhmm?: string; timezone?: string }>('GET', '/api/time'),
+
+  getEnergyStats: (fromISO: string, toISO: string, deviceId?: number) =>
+    request<ApiEnergyStats>(
+      'GET',
+      `/api/energy?from=${encodeURIComponent(fromISO)}&to=${encodeURIComponent(toISO)}${
+        deviceId ? `&device_id=${deviceId}` : ''
+      }`,
+    ),
 };

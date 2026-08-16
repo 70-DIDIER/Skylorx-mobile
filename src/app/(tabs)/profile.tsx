@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -7,8 +8,9 @@ import { ThemedText } from '@/components/themed-text';
 import { Card, SectionHeader } from '@/components/ui/card';
 import { Icon, type IconName } from '@/components/ui/icon';
 import { Radius, Spacing } from '@/constants/theme';
-import { energyStats, energyWeek } from '@/data/fake-data';
 import { useTheme } from '@/hooks/use-theme';
+import { api, type ApiEnergyStats } from '@/lib/api';
+import { buildPrediction, fmtXOF } from '@/lib/energy';
 import { useAuth } from '@/store/auth-store';
 import { useHome } from '@/store/home-store';
 import { useThemeMode, type ThemeMode } from '@/store/theme-store';
@@ -83,6 +85,23 @@ export default function ProfileScreen() {
   const initials = `${prenom[0] ?? 'S'}${nom[0] ?? ''}`.toUpperCase();
   const roleLabel =
     user?.role === 'ADMIN' ? 'Administrateur' : user?.role === 'GUEST' ? 'Invité' : 'Utilisateur';
+
+  const [energy, setEnergy] = useState<ApiEnergyStats | null>(null);
+  useEffect(() => {
+    const to = new Date();
+    const from = new Date(to.getTime() - 7 * 86_400_000);
+    api
+      .getEnergyStats(from.toISOString(), to.toISOString())
+      .then(setEnergy)
+      .catch(() => setEnergy(null));
+  }, []);
+
+  const weekChart = (energy?.timeline ?? []).map((b) => ({
+    label: new Date(b.period_start).toLocaleDateString('fr-FR', { weekday: 'short' }),
+    value: Math.round(b.total_kwh * 10) / 10,
+  }));
+  const trendPct =
+    energy && energy.timeline.length >= 3 ? buildPrediction(energy.timeline, energy.trunc)?.slopePct : undefined;
 
   const handleLogout = async () => {
     await logout();
@@ -192,34 +211,50 @@ export default function ProfileScreen() {
 
       {/* Énergie de la semaine */}
       <View style={{ gap: Spacing.three }}>
-        <SectionHeader title="Consommation" actionLabel="Détails" />
-        <Card style={{ gap: Spacing.four }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: Spacing.four }}>
-            <View style={{ flexShrink: 1 }}>
-              <ThemedText type="caption" style={{ color: theme.textSecondary }}>
-                Ce mois-ci
-              </ThemedText>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4 }}>
-                <ThemedText type="h1">{energyStats.month}</ThemedText>
-                <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 6 }}>
-                  kWh
+        <SectionHeader title="Consommation" actionLabel="Détails" onAction={() => router.push('/energy')} />
+        <Pressable onPress={() => router.push('/energy')}>
+          <Card style={{ gap: Spacing.four }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: Spacing.four }}>
+              <View style={{ flexShrink: 1 }}>
+                <ThemedText type="caption" style={{ color: theme.textSecondary }}>
+                  7 derniers jours
                 </ThemedText>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4 }}>
+                  <ThemedText type="h1">{(energy?.summary.total_kwh ?? 0).toFixed(1)}</ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 6 }}>
+                    kWh
+                  </ThemedText>
+                </View>
+              </View>
+              <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                <ThemedText type="h3" style={{ color: theme.primary }}>
+                  {fmtXOF(energy?.summary.total_wh ?? 0)}
+                </ThemedText>
+                {trendPct != null ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                    <Icon
+                      name={trendPct > 0 ? 'trending-up' : 'trending-down'}
+                      size={16}
+                      color={trendPct > 0 ? theme.danger : theme.success}
+                    />
+                    <ThemedText
+                      type="caption"
+                      style={{ color: trendPct > 0 ? theme.danger : theme.success, fontWeight: '700' }}>
+                      {Math.abs(trendPct).toFixed(0)}% tendance
+                    </ThemedText>
+                  </View>
+                ) : null}
               </View>
             </View>
-            <View style={{ alignItems: 'flex-end', gap: 4 }}>
-              <ThemedText type="h3" style={{ color: theme.primary }}>
-                {energyStats.cost} €
+            {weekChart.length > 0 ? (
+              <BarChart data={weekChart} unit=" kWh" />
+            ) : (
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                Chargement des données…
               </ThemedText>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                <Icon name="trending-down" size={16} color={theme.success} />
-                <ThemedText type="caption" style={{ color: theme.success, fontWeight: '700' }}>
-                  {energyStats.trend}% vs hier
-                </ThemedText>
-              </View>
-            </View>
-          </View>
-          <BarChart data={energyWeek} unit=" kWh" />
-        </Card>
+            )}
+          </Card>
+        </Pressable>
       </View>
 
       {/* Apparence */}
