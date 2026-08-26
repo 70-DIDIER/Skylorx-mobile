@@ -66,7 +66,7 @@ export default function LoginScreen() {
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{
@@ -75,7 +75,10 @@ export default function LoginScreen() {
             paddingTop: insets.top + Spacing.seven,
             paddingBottom: insets.bottom + Spacing.five,
           }}
-          keyboardShouldPersistTaps="handled">
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets
+          showsVerticalScrollIndicator={false}>
           <View style={{ alignItems: 'center', gap: Spacing.three }}>
             <Image
               source={require('@/assets/images/logo.png')}
