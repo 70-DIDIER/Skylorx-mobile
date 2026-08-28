@@ -1,49 +1,18 @@
-import { Alert as RNAlert, Platform, Pressable, ScrollView, View } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { AlertItem } from '@/components/home/alert-item';
 import { ThemedText } from '@/components/themed-text';
 import { Icon } from '@/components/ui/icon';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { Radius, Spacing } from '@/constants/theme';
-import type { Alert } from '@/data/fake-data';
 import { useTheme } from '@/hooks/use-theme';
-import { presentAlertNotification } from '@/lib/notifications';
 import { useHome } from '@/store/home-store';
-
-// Modèles d'alertes pour la simulation (déclenchera une vraie notification).
-const SAMPLE_ALERTS: Omit<Alert, 'id'>[] = [
-  { type: 'GAS_LEAK', severity: 'CRITICAL', zone: 'Cuisine', title: 'Fuite de gaz détectée', message: 'Capteur cuisine à 1024 ppm.', icon: 'gas-cylinder', time: "à l'instant", resolved: false },
-  { type: 'INTRUSION', severity: 'WARNING', zone: 'Entrée', title: 'Mouvement suspect', message: 'Présence détectée à la porte.', icon: 'motion-sensor', time: "à l'instant", resolved: false },
-  { type: 'HIGH_TEMP', severity: 'WARNING', zone: 'Salon', title: 'Température élevée', message: 'Le salon a atteint 29°C.', icon: 'thermometer-alert', time: "à l'instant", resolved: false },
-  { type: 'WATER_LEAK', severity: 'CRITICAL', zone: 'Salle de bain', title: "Fuite d'eau", message: 'Détecteur sous le lavabo activé.', icon: 'water-alert', time: "à l'instant", resolved: false },
-  { type: 'POWER_CUT', severity: 'INFO', zone: 'Maison', title: 'Coupure secteur', message: 'Bascule sur batterie de secours.', icon: 'power-plug-off', time: "à l'instant", resolved: false },
-];
 
 export default function AlertsScreen() {
   const theme = useTheme();
-  const { alerts, resolveAlert, addAlert } = useHome();
+  const { alerts, resolveAlert } = useHome();
   const active = alerts.filter((a) => !a.resolved);
   const resolved = alerts.filter((a) => a.resolved);
-
-  const simulateAlert = async () => {
-    const sample = SAMPLE_ALERTS[Math.floor(Math.random() * SAMPLE_ALERTS.length)];
-    addAlert(sample);
-    if (Platform.OS === 'ios') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-
-    const result = await presentAlertNotification(sample);
-    if (result === 'unavailable') {
-      RNAlert.alert(
-        'Alerte ajoutée à la liste',
-        "Les notifications système ne sont pas disponibles dans Expo Go (Android). Utilisez un development build pour recevoir une vraie notification.",
-      );
-    } else if (result === 'denied') {
-      RNAlert.alert(
-        'Notifications désactivées',
-        'Autorisez les notifications dans les réglages pour recevoir les alertes en bannière.',
-      );
-    }
-  };
 
   const resolveAll = () => active.forEach((a) => resolveAlert(a.id));
 
@@ -86,26 +55,6 @@ export default function AlertsScreen() {
           <Stat value={warning} label="Avertissements" color={theme.warning} />
           <Stat value={resolved.length} label="Résolues" color={theme.success} />
         </View>
-
-        {/* Déclenche une vraie notification système */}
-        <Pressable
-          onPress={simulateAlert}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: Spacing.two,
-            height: 52,
-            borderRadius: Radius.md,
-            borderCurve: 'continuous',
-            backgroundColor: theme.primary,
-            boxShadow: '0 10px 24px rgba(3, 98, 76, 0.30)',
-          }}>
-          <Icon name="bell-ring-outline" size={20} color="#fff" />
-          <ThemedText type="defaultBold" style={{ color: '#fff' }}>
-            Simuler une alerte
-          </ThemedText>
-        </Pressable>
 
         {active.length > 0 ? (
           <View style={{ gap: Spacing.three }}>

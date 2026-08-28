@@ -1,4 +1,5 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 import { io, type Socket } from 'socket.io-client';
 
 import {
@@ -26,6 +27,7 @@ import {
   type AutomationPayload,
 } from '@/lib/api';
 import { WS_URL } from '@/lib/config';
+import { presentAlertNotification } from '@/lib/notifications';
 import { storageGet, TOKEN_KEY, USER_KEY } from '@/lib/storage';
 import { useAuth } from '@/store/auth-store';
 
@@ -54,7 +56,6 @@ type HomeContextValue = {
   updateAutomation: (id: number, payload: AutomationPayload) => Promise<void>;
   deleteAutomation: (id: number) => Promise<void>;
   resolveAlert: (id: number) => void;
-  addAlert: (alert: Omit<Alert, 'id'>) => Alert;
   activeDevices: number;
   totalPower: number;
   unresolvedAlerts: number;
@@ -223,6 +224,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
         if (!knownAlertIds.current.has(alert.id)) {
           knownAlertIds.current.add(alert.id);
           setAlerts((prev) => [alert, ...prev]);
+          presentAlertNotification(alert);
         }
       });
 
@@ -243,8 +245,26 @@ export function HomeProvider({ children }: { children: ReactNode }) {
 
     connectSocket();
 
+    // En React Native, l'OS gèle les timers JS (donc le ping/pong d'engine.io)
+    // quand l'appli passe en arrière-plan. Le socket redevient "zombie" au
+    // retour au premier plan : `connected` reste à true côté client mais plus
+    // aucun événement n'arrive, et il ne se reconnecte jamais tout seul (pas
+    // de `disconnect` déclenché). Le web n'a pas ce problème (l'onglet ne se
+    // fige pas), mais côté mobile il faut forcer une reconnexion + un
+    // rafraîchissement HTTP à chaque retour au premier plan.
+    let appState: AppStateStatus = AppState.currentState;
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (/inactive|background/.test(appState) && nextState === 'active') {
+        socket?.disconnect();
+        socket?.connect();
+        load();
+      }
+      appState = nextState;
+    });
+
     return () => {
       cancelled = true;
+      appStateSub.remove();
       socket?.off('connect');
       socket?.off('disconnect');
       socket?.off('connect_error');
@@ -257,7 +277,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       socket?.disconnect();
       setConnected(false);
     };
-  }, [token]);
+  }, [token, load]);
 
   // ── Zones dérivées (appareils + relevés) ──────────────────────────────
   const zones = useMemo(() => buildZones(devices, readings), [devices, readings]);
@@ -368,14 +388,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
 
   const resolveAlert = useCallback((id: number) => {
     setAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, resolved: true } : a)));
-    // Ne remonte au backend que les alertes réelles (id numérique du serveur, pas les simulations locales).
-    if (id < 1e12) api.resolveAlert(id).catch(() => {});
-  }, []);
-
-  const addAlert = useCallback((alert: Omit<Alert, 'id'>) => {
-    const created: Alert = { ...alert, id: Date.now() };
-    setAlerts((prev) => [created, ...prev]);
-    return created;
+    api.resolveAlert(id).catch(() => {});
   }, []);
 
   // Helper to sequence API calls with small delay to avoid rate limiting
@@ -461,7 +474,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
       refresh: load,
       toggleDevice, setDeviceState, setDeviceValue, addDevice, activateScene, toggleAutomation,
       createAutomation, updateAutomation, deleteAutomation,
-      resolveAlert, addAlert,
+      resolveAlert,
       toggleAllOn, toggleAllOff,
       activeDevices: active.length,
       totalPower: active.reduce((sum, d) => sum + (d.power ?? 0), 0),
@@ -474,7 +487,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
     devices, zones, scenes, automations, alerts, sensorSummary,
     loading, connected, esp32Online, load,
     toggleDevice, setDeviceState, setDeviceValue, addDevice, activateScene, toggleAutomation,
-    createAutomation, updateAutomation, deleteAutomation, resolveAlert, addAlert,
+    createAutomation, updateAutomation, deleteAutomation, resolveAlert,
     toggleAllOn, toggleAllOff,
   ]);
 
