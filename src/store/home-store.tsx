@@ -245,6 +245,15 @@ export function HomeProvider({ children }: { children: ReactNode }) {
 
     connectSocket();
 
+    // Maintient un trafic sortant régulier sur le socket : sans ça, un proxy
+    // intermédiaire (Render free tier, load balancer…) peut considérer la
+    // connexion comme inactive et la couper silencieusement — le client reste
+    // "connected" mais ne reçoit plus rien jusqu'au prochain ping/pong
+    // engine.io. Même mécanisme que le dashboard web (SmartHouse).
+    const keepAliveId = setInterval(() => {
+      if (socket?.connected) socket.emit('esp32:keepalive');
+    }, 2000);
+
     // En React Native, l'OS gèle les timers JS (donc le ping/pong d'engine.io)
     // quand l'appli passe en arrière-plan. Le socket redevient "zombie" au
     // retour au premier plan : `connected` reste à true côté client mais plus
@@ -264,6 +273,7 @@ export function HomeProvider({ children }: { children: ReactNode }) {
 
     return () => {
       cancelled = true;
+      clearInterval(keepAliveId);
       appStateSub.remove();
       socket?.off('connect');
       socket?.off('disconnect');
